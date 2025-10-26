@@ -1,18 +1,18 @@
 pub mod vote_system_types {
-    use soroban_sdk::{contracttype, Address, String, Vec};
+    use soroban_sdk::{contractevent, contracttype, Address, String, Vec};
 
     #[contracttype]
     #[derive(Clone, Debug, PartialEq)]
     pub enum UserRoles {
         Admin,
-        User
+        User,
     }
 
     #[contracttype]
     #[derive(Debug, Clone, PartialEq)]
     pub enum VoteType {
         InFavor,
-        AGAINST
+        AGAINST,
     }
 
     #[contracttype]
@@ -20,7 +20,7 @@ pub mod vote_system_types {
     pub struct User {
         pub id: Address,
         pub name: String,
-        pub role: UserRoles
+        pub role: UserRoles,
     }
 
     #[contracttype]
@@ -30,7 +30,7 @@ pub mod vote_system_types {
         pub title: String,
         pub description: String,
         pub votes_in_favor: Vec<Address>,
-        pub votes_against: Vec<Address>
+        pub votes_against: Vec<Address>,
     }
 
     #[contracttype]
@@ -39,5 +39,12 @@ pub mod vote_system_types {
         pub id: String,
         pub title: String,
         pub description: String,
+    }
+
+    #[contractevent(topics = ["PROPOSALS", "created"])]
+    pub struct ProposalCreatedEvent {
+        pub proposal_id: String,
+        pub title: String,
+        pub created_by: Address,
     }
 }
