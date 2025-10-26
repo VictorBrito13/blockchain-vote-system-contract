@@ -766,3 +766,226 @@ fn test_vote_for_proposal_multiple_users_vote_switching() {
     assert_eq!(proposal.votes_against.get(0).unwrap(), user1_id);
     assert_eq!(proposal.votes_against.get(1).unwrap(), user2_id);
 }
+
+#[test]
+fn test_get_proposal_by_id_success() {
+    let env = Env::default();
+    env.mock_all_auths();
+    
+    // Create admin using constructor
+    let admin_id = Address::generate(&env);
+    let admin_name = String::from_str(&env, "Admin User");
+    
+    // Register contract with admin
+    let contract_id = env.register(Contract, (admin_id.clone(), admin_name));
+    let client = ContractClient::new(&env, &contract_id);
+
+    // Create a proposal
+    let proposal_dto = ProposalDTO {
+        id: String::from_str(&env, "prop_001"),
+        title: String::from_str(&env, "Test Proposal"),
+        description: String::from_str(&env, "This is a test proposal")
+    };
+    
+    let create_result = client.create_proposal(&admin_id, &proposal_dto);
+    assert!(create_result.is_some());
+    
+    // Get proposal by ID
+    let found_proposal = client.get_proposal_by_id(&proposal_dto.id);
+    assert!(found_proposal.is_some());
+    
+    let proposal = found_proposal.unwrap();
+    assert_eq!(proposal.id, proposal_dto.id);
+    assert_eq!(proposal.title, proposal_dto.title);
+    assert_eq!(proposal.description, proposal_dto.description);
+    assert_eq!(proposal.votes_in_favor.len(), 0);
+    assert_eq!(proposal.votes_against.len(), 0);
+}
+
+#[test]
+fn test_get_proposal_by_id_not_found() {
+    let env = Env::default();
+    env.mock_all_auths();
+    
+    // Create admin using constructor
+    let admin_id = Address::generate(&env);
+    let admin_name = String::from_str(&env, "Admin User");
+    
+    // Register contract with admin
+    let contract_id = env.register(Contract, (admin_id.clone(), admin_name));
+    let client = ContractClient::new(&env, &contract_id);
+
+    // Try to get non-existent proposal
+    let found_proposal = client.get_proposal_by_id(&String::from_str(&env, "nonexistent_prop"));
+    assert!(found_proposal.is_none());
+}
+
+#[test]
+fn test_get_proposal_by_id_multiple_proposals() {
+    let env = Env::default();
+    env.mock_all_auths();
+    
+    // Create admin using constructor
+    let admin_id = Address::generate(&env);
+    let admin_name = String::from_str(&env, "Admin User");
+    
+    // Register contract with admin
+    let contract_id = env.register(Contract, (admin_id.clone(), admin_name));
+    let client = ContractClient::new(&env, &contract_id);
+
+    // Create multiple proposals
+    let proposal1_dto = ProposalDTO {
+        id: String::from_str(&env, "prop_001"),
+        title: String::from_str(&env, "First Proposal"),
+        description: String::from_str(&env, "This is the first proposal")
+    };
+    
+    let proposal2_dto = ProposalDTO {
+        id: String::from_str(&env, "prop_002"),
+        title: String::from_str(&env, "Second Proposal"),
+        description: String::from_str(&env, "This is the second proposal")
+    };
+    
+    let proposal3_dto = ProposalDTO {
+        id: String::from_str(&env, "prop_003"),
+        title: String::from_str(&env, "Third Proposal"),
+        description: String::from_str(&env, "This is the third proposal")
+    };
+    
+    // Create all proposals
+    let _create1 = client.create_proposal(&admin_id, &proposal1_dto);
+    let _create2 = client.create_proposal(&admin_id, &proposal2_dto);
+    let _create3 = client.create_proposal(&admin_id, &proposal3_dto);
+    
+    // Get each proposal by ID
+    let found1 = client.get_proposal_by_id(&proposal1_dto.id);
+    let found2 = client.get_proposal_by_id(&proposal2_dto.id);
+    let found3 = client.get_proposal_by_id(&proposal3_dto.id);
+    
+    // Verify all proposals were found
+    assert!(found1.is_some());
+    assert!(found2.is_some());
+    assert!(found3.is_some());
+    
+    // Verify correct proposals were returned
+    let prop1 = found1.unwrap();
+    let prop2 = found2.unwrap();
+    let prop3 = found3.unwrap();
+    
+    assert_eq!(prop1.id, proposal1_dto.id);
+    assert_eq!(prop1.title, proposal1_dto.title);
+    assert_eq!(prop1.description, proposal1_dto.description);
+    
+    assert_eq!(prop2.id, proposal2_dto.id);
+    assert_eq!(prop2.title, proposal2_dto.title);
+    assert_eq!(prop2.description, proposal2_dto.description);
+    
+    assert_eq!(prop3.id, proposal3_dto.id);
+    assert_eq!(prop3.title, proposal3_dto.title);
+    assert_eq!(prop3.description, proposal3_dto.description);
+}
+
+#[test]
+fn test_get_proposal_by_id_with_votes() {
+    let env = Env::default();
+    env.mock_all_auths();
+    
+    // Create admin using constructor
+    let admin_id = Address::generate(&env);
+    let admin_name = String::from_str(&env, "Admin User");
+    
+    // Register contract with admin
+    let contract_id = env.register(Contract, (admin_id.clone(), admin_name));
+    let client = ContractClient::new(&env, &contract_id);
+
+    // Create a proposal
+    let proposal_dto = ProposalDTO {
+        id: String::from_str(&env, "prop_001"),
+        title: String::from_str(&env, "Test Proposal"),
+        description: String::from_str(&env, "This is a test proposal")
+    };
+    
+    let create_result = client.create_proposal(&admin_id, &proposal_dto);
+    assert!(create_result.is_some());
+    
+    // Create users to vote
+    let user1_id = Address::generate(&env);
+    let user2_id = Address::generate(&env);
+    let user3_id = Address::generate(&env);
+    
+    let _user1_result = client.create_user(&user1_id, &String::from_str(&env, "Voter 1"));
+    let _user2_result = client.create_user(&user2_id, &String::from_str(&env, "Voter 2"));
+    let _user3_result = client.create_user(&user3_id, &String::from_str(&env, "Voter 3"));
+    
+    // Add votes
+    let _vote1 = client.vote_for_proposal(&user1_id, &proposal_dto.id, &VoteType::InFavor);
+    let _vote2 = client.vote_for_proposal(&user2_id, &proposal_dto.id, &VoteType::InFavor);
+    let _vote3 = client.vote_for_proposal(&user3_id, &proposal_dto.id, &VoteType::AGAINST);
+    
+    // Get proposal by ID and verify votes are included
+    let found_proposal = client.get_proposal_by_id(&proposal_dto.id);
+    assert!(found_proposal.is_some());
+    
+    let proposal = found_proposal.unwrap();
+    assert_eq!(proposal.id, proposal_dto.id);
+    assert_eq!(proposal.votes_in_favor.len(), 2);
+    assert_eq!(proposal.votes_against.len(), 1);
+    
+    // Verify specific voters
+    assert_eq!(proposal.votes_in_favor.get(0).unwrap(), user1_id);
+    assert_eq!(proposal.votes_in_favor.get(1).unwrap(), user2_id);
+    assert_eq!(proposal.votes_against.get(0).unwrap(), user3_id);
+}
+
+#[test]
+fn test_get_proposal_by_id_case_sensitivity() {
+    let env = Env::default();
+    env.mock_all_auths();
+    
+    // Create admin using constructor
+    let admin_id = Address::generate(&env);
+    let admin_name = String::from_str(&env, "Admin User");
+    
+    // Register contract with admin
+    let contract_id = env.register(Contract, (admin_id.clone(), admin_name));
+    let client = ContractClient::new(&env, &contract_id);
+
+    // Create a proposal with specific case
+    let proposal_dto = ProposalDTO {
+        id: String::from_str(&env, "Prop_001"),
+        title: String::from_str(&env, "Test Proposal"),
+        description: String::from_str(&env, "This is a test proposal")
+    };
+    
+    let create_result = client.create_proposal(&admin_id, &proposal_dto);
+    assert!(create_result.is_some());
+    
+    // Try to get with different case (should fail)
+    let found_proposal = client.get_proposal_by_id(&String::from_str(&env, "prop_001"));
+    assert!(found_proposal.is_none());
+    
+    // Try to get with exact case (should succeed)
+    let found_proposal_exact = client.get_proposal_by_id(&String::from_str(&env, "Prop_001"));
+    assert!(found_proposal_exact.is_some());
+    
+    let proposal = found_proposal_exact.unwrap();
+    assert_eq!(proposal.id, proposal_dto.id);
+}
+
+#[test]
+fn test_get_proposal_by_id_empty_storage() {
+    let env = Env::default();
+    env.mock_all_auths();
+    
+    // Create admin using constructor
+    let admin_id = Address::generate(&env);
+    let admin_name = String::from_str(&env, "Admin User");
+    
+    // Register contract with admin (no proposals created)
+    let contract_id = env.register(Contract, (admin_id.clone(), admin_name));
+    let client = ContractClient::new(&env, &contract_id);
+
+    // Try to get proposal from empty storage
+    let found_proposal = client.get_proposal_by_id(&String::from_str(&env, "any_prop"));
+    assert!(found_proposal.is_none());
+}

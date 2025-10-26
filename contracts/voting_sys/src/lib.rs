@@ -164,6 +164,19 @@ impl Contract {
         
         filtered_votes
     }
+
+    // Get proposal by id
+    pub fn get_proposal_by_id (env: Env, proposal_id: String) -> Option<Proposal> {
+        let proposals: Vec<Proposal> = env.storage().persistent().get(&Self::PROPOSALS_KEY).unwrap_or(Vec::new(&env));
+
+        for proposal in proposals.iter() {
+            if proposal_id == proposal.id {
+                return Some(proposal);
+            }
+        }
+
+        return None;
+    }
 }
 
 mod test;
