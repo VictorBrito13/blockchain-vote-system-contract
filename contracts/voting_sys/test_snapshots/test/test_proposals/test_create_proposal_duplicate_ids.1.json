@@ -313,50 +313,6 @@
                           }
                         }
                       ]
-                    },
-                    {
-                      "map": [
-                        {
-                          "key": {
-                            "symbol": "description"
-                          },
-                          "val": {
-                            "string": "This is the second proposal"
-                          }
-                        },
-                        {
-                          "key": {
-                            "symbol": "id"
-                          },
-                          "val": {
-                            "string": "prop_001"
-                          }
-                        },
-                        {
-                          "key": {
-                            "symbol": "title"
-                          },
-                          "val": {
-                            "string": "Second Proposal"
-                          }
-                        },
-                        {
-                          "key": {
-                            "symbol": "votes_against"
-                          },
-                          "val": {
-                            "vec": []
-                          }
-                        },
-                        {
-                          "key": {
-                            "symbol": "votes_in_favor"
-                          },
-                          "val": {
-                            "vec": []
-                          }
-                        }
-                      ]
                     }
                   ]
                 }

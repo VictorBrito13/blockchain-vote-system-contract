@@ -70,19 +70,25 @@ impl Contract {
         return Some(new_user);
     }
 
-    // TODO: Validate that proposal id is not duplicated
-    pub fn create_proposal(env: Env, user_id: Address, proposal_to_create: ProposalDTO) {
+    pub fn create_proposal(env: Env, user_id: Address, proposal_to_create: ProposalDTO) -> Option<Proposal> {
         // Look for the address in the admin storage
         let admins: Map<Address, User> = env.storage().persistent().get(&Self::ADMINS_KEY).unwrap_or(Map::new(&env));
         
         if !admins.contains_key(user_id.clone()) {
-            return ();
+            return None; // User is not admin
         }
         // ask for authorization
         user_id.require_auth();
 
         // Get proposals
         let mut proposals: Vec<Proposal> = env.storage().persistent().get(&Self::PROPOSALS_KEY).unwrap_or(Vec::new(&env));
+        
+        // Check for duplicate ID
+        for proposal in proposals.iter() {
+            if proposal.id == proposal_to_create.id {
+                return None; // Proposal with this ID already exists
+            }
+        }
         
         // Create proposal
         let new_proposal = Proposal {
@@ -95,6 +101,8 @@ impl Contract {
         
         proposals.push_back(new_proposal.clone());
         env.storage().persistent().set(&Self::PROPOSALS_KEY, &proposals);
+        
+        Some(new_proposal)
     }
 
     // Helper function to get all proposals (for testing)
