@@ -1,12 +1,15 @@
 #![cfg(test)]
 
+extern crate std;
+
 use super::*;
-use soroban_sdk::{testutils::Address as _, Address, Env, String, testutils::MockAuth, testutils::MockAuthInvoke, IntoVal};
+use soroban_sdk::{testutils::Address as _, Address, Env, String};
 use crate::modules::vote_system_types::ProposalDTO;
 
 #[test]
 fn test_create_proposal_success() {
     let env = Env::default();
+    env.mock_all_auths();
     
     // Create admin using constructor
     let admin_id = Address::generate(&env);
@@ -22,21 +25,6 @@ fn test_create_proposal_success() {
         title: String::from_str(&env, "Test Proposal"),
         description: String::from_str(&env, "This is a test proposal for voting")
     };
-    
-    // Mock authentication for admin - based on Stellar documentation pattern
-    let mock_invoke = MockAuthInvoke {
-        contract: &contract_id,
-        fn_name: "create_proposal",
-        args: (admin_id.clone(), proposal_dto.clone()).into_val(&env),
-        sub_invokes: &[],
-    };
-    let auth_binding = [
-        MockAuth {
-            address: &admin_id,
-            invoke: &mock_invoke,
-        },
-    ];
-    let client = client.mock_auths(&auth_binding);
     
     // Create proposal (function returns void, so we check storage)
     client.create_proposal(&admin_id, &proposal_dto);
@@ -56,6 +44,7 @@ fn test_create_proposal_success() {
 #[test]
 fn test_create_proposal_non_admin_fails() {
     let env = Env::default();
+    env.mock_all_auths();
     
     // Create admin using constructor
     let admin_id = Address::generate(&env);
@@ -87,6 +76,7 @@ fn test_create_proposal_non_admin_fails() {
 #[test]
 fn test_create_multiple_proposals() {
     let env = Env::default();
+    env.mock_all_auths();
     
     // Create admin using constructor
     let admin_id = Address::generate(&env);
@@ -109,31 +99,6 @@ fn test_create_multiple_proposals() {
         title: String::from_str(&env, "Second Proposal"),
         description: String::from_str(&env, "This is the second proposal")
     };
-    
-    // Mock authentication for admin - based on Stellar documentation pattern
-    let mock_invoke1 = MockAuthInvoke {
-        contract: &contract_id,
-        fn_name: "create_proposal",
-        args: (admin_id.clone(), proposal1_dto.clone()).into_val(&env),
-        sub_invokes: &[],
-    };
-    let mock_invoke2 = MockAuthInvoke {
-        contract: &contract_id,
-        fn_name: "create_proposal",
-        args: (admin_id.clone(), proposal2_dto.clone()).into_val(&env),
-        sub_invokes: &[],
-    };
-    let auth_binding = [
-        MockAuth {
-            address: &admin_id,
-            invoke: &mock_invoke1,
-        },
-        MockAuth {
-            address: &admin_id,
-            invoke: &mock_invoke2,
-        },
-    ];
-    let client = client.mock_auths(&auth_binding);
     
     // Create both proposals
     client.create_proposal(&admin_id, &proposal1_dto);
@@ -159,6 +124,7 @@ fn test_create_multiple_proposals() {
 #[test]
 fn test_create_proposal_with_special_characters() {
     let env = Env::default();
+    env.mock_all_auths();
     
     // Create admin using constructor
     let admin_id = Address::generate(&env);
@@ -175,21 +141,6 @@ fn test_create_proposal_with_special_characters() {
         description: String::from_str(&env, "Descripción con caracteres especiales: @#$%^&*()")
     };
     
-    // Mock authentication for admin - based on Stellar documentation pattern
-    let mock_invoke = MockAuthInvoke {
-        contract: &contract_id,
-        fn_name: "create_proposal",
-        args: (admin_id.clone(), proposal_dto.clone()).into_val(&env),
-        sub_invokes: &[],
-    };
-    let auth_binding = [
-        MockAuth {
-            address: &admin_id,
-            invoke: &mock_invoke,
-        },
-    ];
-    let client = client.mock_auths(&auth_binding);
-    
     client.create_proposal(&admin_id, &proposal_dto);
     
     // Verify proposal was created
@@ -205,6 +156,7 @@ fn test_create_proposal_with_special_characters() {
 #[test]
 fn test_create_proposal_with_long_strings() {
     let env = Env::default();
+    env.mock_all_auths();
     
     // Create admin using constructor
     let admin_id = Address::generate(&env);
@@ -224,21 +176,6 @@ fn test_create_proposal_with_long_strings() {
         description: long_description
     };
     
-    // Mock authentication for admin - based on Stellar documentation pattern
-    let mock_invoke = MockAuthInvoke {
-        contract: &contract_id,
-        fn_name: "create_proposal",
-        args: (admin_id.clone(), proposal_dto.clone()).into_val(&env),
-        sub_invokes: &[],
-    };
-    let auth_binding = [
-        MockAuth {
-            address: &admin_id,
-            invoke: &mock_invoke,
-        },
-    ];
-    let client = client.mock_auths(&auth_binding);
-    
     client.create_proposal(&admin_id, &proposal_dto);
     
     // Verify proposal was created
@@ -254,6 +191,7 @@ fn test_create_proposal_with_long_strings() {
 #[test]
 fn test_create_proposal_empty_storage() {
     let env = Env::default();
+    env.mock_all_auths();
     
     // Create admin using constructor
     let admin_id = Address::generate(&env);
@@ -274,21 +212,6 @@ fn test_create_proposal_empty_storage() {
         description: String::from_str(&env, "This is the first proposal")
     };
     
-    // Mock authentication for admin - based on Stellar documentation pattern
-    let mock_invoke = MockAuthInvoke {
-        contract: &contract_id,
-        fn_name: "create_proposal",
-        args: (admin_id.clone(), proposal_dto.clone()).into_val(&env),
-        sub_invokes: &[],
-    };
-    let auth_binding = [
-        MockAuth {
-            address: &admin_id,
-            invoke: &mock_invoke,
-        },
-    ];
-    let client = client.mock_auths(&auth_binding);
-    
     client.create_proposal(&admin_id, &proposal_dto);
     
     // Verify proposal was created
@@ -299,6 +222,7 @@ fn test_create_proposal_empty_storage() {
 #[test]
 fn test_create_proposal_duplicate_ids() {
     let env = Env::default();
+    env.mock_all_auths();
     
     // Create admin using constructor
     let admin_id = Address::generate(&env);
@@ -322,31 +246,6 @@ fn test_create_proposal_duplicate_ids() {
         description: String::from_str(&env, "This is the second proposal")
     };
     
-    // Mock authentication for admin - based on Stellar documentation pattern
-    let mock_invoke1 = MockAuthInvoke {
-        contract: &contract_id,
-        fn_name: "create_proposal",
-        args: (admin_id.clone(), proposal1_dto.clone()).into_val(&env),
-        sub_invokes: &[],
-    };
-    let mock_invoke2 = MockAuthInvoke {
-        contract: &contract_id,
-        fn_name: "create_proposal",
-        args: (admin_id.clone(), proposal2_dto.clone()).into_val(&env),
-        sub_invokes: &[],
-    };
-    let auth_binding = [
-        MockAuth {
-            address: &admin_id,
-            invoke: &mock_invoke1,
-        },
-        MockAuth {
-            address: &admin_id,
-            invoke: &mock_invoke2,
-        },
-    ];
-    let client = client.mock_auths(&auth_binding);
-    
     // Create both proposals
     client.create_proposal(&admin_id, &proposal1_dto);
     client.create_proposal(&admin_id, &proposal2_dto);
@@ -364,6 +263,7 @@ fn test_create_proposal_duplicate_ids() {
 #[test]
 fn test_create_proposal_vote_initialization() {
     let env = Env::default();
+    env.mock_all_auths();
     
     // Create admin using constructor
     let admin_id = Address::generate(&env);
@@ -379,21 +279,6 @@ fn test_create_proposal_vote_initialization() {
         title: String::from_str(&env, "Test Proposal"),
         description: String::from_str(&env, "This is a test proposal")
     };
-    
-    // Mock authentication for admin - based on Stellar documentation pattern
-    let mock_invoke = MockAuthInvoke {
-        contract: &contract_id,
-        fn_name: "create_proposal",
-        args: (admin_id.clone(), proposal_dto.clone()).into_val(&env),
-        sub_invokes: &[],
-    };
-    let auth_binding = [
-        MockAuth {
-            address: &admin_id,
-            invoke: &mock_invoke,
-        },
-    ];
-    let client = client.mock_auths(&auth_binding);
     
     client.create_proposal(&admin_id, &proposal_dto);
     
