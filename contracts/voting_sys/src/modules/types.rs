@@ -9,6 +9,13 @@ pub mod vote_system_types {
     }
 
     #[contracttype]
+    #[derive(Debug, Clone, PartialEq)]
+    pub enum VoteType {
+        InFavor,
+        AGAINST
+    }
+
+    #[contracttype]
     #[derive(Clone, Debug, PartialEq)]
     pub struct User {
         pub id: Address,

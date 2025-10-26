@@ -4,6 +4,7 @@ use soroban_sdk::{contract, contractimpl, symbol_short, Address, Env, Map, Strin
 mod modules;
 
 use modules::vote_system_types::User;
+use modules::vote_system_types::VoteType;
 
 use crate::modules::vote_system_types::{Proposal, ProposalDTO, UserRoles};
 
@@ -110,7 +111,59 @@ impl Contract {
         env.storage().persistent().get(&Self::PROPOSALS_KEY).unwrap_or(Vec::new(&env))
     }
 
-    
+    // Function for votes
+    // TODO: A user cannot vote 2 times and cannot have 2 votes simmultaneusly
+    pub fn vote_for_proposal(env: Env, user_id: Address, proposal_id: String, intention_vote: VoteType) -> Option<Proposal> {
+        // Authorize user first
+        user_id.require_auth();
+
+        // Get proposals (mutable)
+        let mut proposals: Vec<Proposal> = env.storage().persistent().get(&Self::PROPOSALS_KEY).unwrap_or(Vec::new(&env));
+
+        // Find and update the proposal
+        for i in 0..proposals.len() {
+            if proposals.get(i).unwrap().id == proposal_id {
+                // Found the proposal, now update it
+                let mut proposal = proposals.get(i).unwrap();
+                
+                // Remove user from both vote lists first (to handle vote switching)
+                proposal.votes_in_favor = Self::remove_user_from_votes(&env, proposal.votes_in_favor.clone(), user_id.clone());
+                proposal.votes_against = Self::remove_user_from_votes(&env, proposal.votes_against.clone(), user_id.clone());
+                
+                // Add user to the appropriate vote list
+                if intention_vote == VoteType::AGAINST {
+                    proposal.votes_against.push_back(user_id);
+                } else if intention_vote == VoteType::InFavor {
+                    proposal.votes_in_favor.push_back(user_id);
+                }
+                
+                // Update the proposal in the vector
+                proposals.set(i, proposal.clone());
+                
+                // Save the updated proposals vector
+                env.storage().persistent().set(&Self::PROPOSALS_KEY, &proposals);
+                
+                return Some(proposal);
+            }
+        }
+
+        // Proposal not found
+        None
+    }
+
+    // Helper function to remove a user from a vote vector
+    fn remove_user_from_votes(env: &Env, votes: Vec<Address>, user_id: Address) -> Vec<Address> {
+        let mut filtered_votes = Vec::new(&env);
+        
+        for i in 0..votes.len() {
+            let voter = votes.get(i).unwrap();
+            if voter != user_id {
+                filtered_votes.push_back(voter);
+            }
+        }
+        
+        filtered_votes
+    }
 }
 
 mod test;

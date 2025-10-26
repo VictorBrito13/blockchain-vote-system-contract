@@ -4,7 +4,7 @@ extern crate std;
 
 use super::*;
 use soroban_sdk::{testutils::Address as _, Address, Env, String};
-use crate::modules::vote_system_types::ProposalDTO;
+use crate::modules::vote_system_types::{ProposalDTO, VoteType};
 
 #[test]
 fn test_create_proposal_success() {
@@ -370,4 +370,399 @@ fn test_create_proposal_duplicate_prevention_comprehensive() {
     assert_ne!(proposal1.id, proposal2.id);
     assert_eq!(proposal1.id, proposal1_dto.id);
     assert_eq!(proposal2.id, proposal3_dto.id);
+}
+
+#[test]
+fn test_vote_for_proposal_success_in_favor() {
+    let env = Env::default();
+    env.mock_all_auths();
+    
+    // Create admin using constructor
+    let admin_id = Address::generate(&env);
+    let admin_name = String::from_str(&env, "Admin User");
+    
+    // Register contract with admin
+    let contract_id = env.register(Contract, (admin_id.clone(), admin_name));
+    let client = ContractClient::new(&env, &contract_id);
+
+    // Create a proposal
+    let proposal_dto = ProposalDTO {
+        id: String::from_str(&env, "prop_001"),
+        title: String::from_str(&env, "Test Proposal"),
+        description: String::from_str(&env, "This is a test proposal")
+    };
+    
+    let create_result = client.create_proposal(&admin_id, &proposal_dto);
+    assert!(create_result.is_some());
+    
+    // Create a user to vote
+    let user_id = Address::generate(&env);
+    let _user_result = client.create_user(&user_id, &String::from_str(&env, "Voter User"));
+    
+    // Vote in favor
+    let vote_result = client.vote_for_proposal(&user_id, &proposal_dto.id, &VoteType::InFavor);
+    assert!(vote_result.is_some());
+    
+    let updated_proposal = vote_result.unwrap();
+    assert_eq!(updated_proposal.votes_in_favor.len(), 1);
+    assert_eq!(updated_proposal.votes_against.len(), 0);
+    assert_eq!(updated_proposal.votes_in_favor.get(0).unwrap(), user_id);
+}
+
+#[test]
+fn test_vote_for_proposal_success_against() {
+    let env = Env::default();
+    env.mock_all_auths();
+    
+    // Create admin using constructor
+    let admin_id = Address::generate(&env);
+    let admin_name = String::from_str(&env, "Admin User");
+    
+    // Register contract with admin
+    let contract_id = env.register(Contract, (admin_id.clone(), admin_name));
+    let client = ContractClient::new(&env, &contract_id);
+
+    // Create a proposal
+    let proposal_dto = ProposalDTO {
+        id: String::from_str(&env, "prop_001"),
+        title: String::from_str(&env, "Test Proposal"),
+        description: String::from_str(&env, "This is a test proposal")
+    };
+    
+    let create_result = client.create_proposal(&admin_id, &proposal_dto);
+    assert!(create_result.is_some());
+    
+    // Create a user to vote
+    let user_id = Address::generate(&env);
+    let _user_result = client.create_user(&user_id, &String::from_str(&env, "Voter User"));
+    
+    // Vote against
+    let vote_result = client.vote_for_proposal(&user_id, &proposal_dto.id, &VoteType::AGAINST);
+    assert!(vote_result.is_some());
+    
+    let updated_proposal = vote_result.unwrap();
+    assert_eq!(updated_proposal.votes_in_favor.len(), 0);
+    assert_eq!(updated_proposal.votes_against.len(), 1);
+    assert_eq!(updated_proposal.votes_against.get(0).unwrap(), user_id);
+}
+
+#[test]
+fn test_vote_for_proposal_multiple_voters() {
+    let env = Env::default();
+    env.mock_all_auths();
+    
+    // Create admin using constructor
+    let admin_id = Address::generate(&env);
+    let admin_name = String::from_str(&env, "Admin User");
+    
+    // Register contract with admin
+    let contract_id = env.register(Contract, (admin_id.clone(), admin_name));
+    let client = ContractClient::new(&env, &contract_id);
+
+    // Create a proposal
+    let proposal_dto = ProposalDTO {
+        id: String::from_str(&env, "prop_001"),
+        title: String::from_str(&env, "Test Proposal"),
+        description: String::from_str(&env, "This is a test proposal")
+    };
+    
+    let create_result = client.create_proposal(&admin_id, &proposal_dto);
+    assert!(create_result.is_some());
+    
+    // Create multiple users to vote
+    let user1_id = Address::generate(&env);
+    let user2_id = Address::generate(&env);
+    let user3_id = Address::generate(&env);
+    
+    let _user1_result = client.create_user(&user1_id, &String::from_str(&env, "Voter 1"));
+    let _user2_result = client.create_user(&user2_id, &String::from_str(&env, "Voter 2"));
+    let _user3_result = client.create_user(&user3_id, &String::from_str(&env, "Voter 3"));
+    
+    // User 1 votes in favor
+    let vote1_result = client.vote_for_proposal(&user1_id, &proposal_dto.id, &VoteType::InFavor);
+    assert!(vote1_result.is_some());
+    
+    // User 2 votes against
+    let vote2_result = client.vote_for_proposal(&user2_id, &proposal_dto.id, &VoteType::AGAINST);
+    assert!(vote2_result.is_some());
+    
+    // User 3 votes in favor
+    let vote3_result = client.vote_for_proposal(&user3_id, &proposal_dto.id, &VoteType::InFavor);
+    assert!(vote3_result.is_some());
+    
+    // Check final state
+    let final_proposal = vote3_result.unwrap();
+    assert_eq!(final_proposal.votes_in_favor.len(), 2);
+    assert_eq!(final_proposal.votes_against.len(), 1);
+    
+    // Verify specific voters
+    assert_eq!(final_proposal.votes_in_favor.get(0).unwrap(), user1_id);
+    assert_eq!(final_proposal.votes_in_favor.get(1).unwrap(), user3_id);
+    assert_eq!(final_proposal.votes_against.get(0).unwrap(), user2_id);
+}
+
+#[test]
+fn test_vote_for_proposal_not_found() {
+    let env = Env::default();
+    env.mock_all_auths();
+    
+    // Create admin using constructor
+    let admin_id = Address::generate(&env);
+    let admin_name = String::from_str(&env, "Admin User");
+    
+    // Register contract with admin
+    let contract_id = env.register(Contract, (admin_id.clone(), admin_name));
+    let client = ContractClient::new(&env, &contract_id);
+    
+    // Create a user to vote
+    let user_id = Address::generate(&env);
+    let _user_result = client.create_user(&user_id, &String::from_str(&env, "Voter User"));
+    
+    // Try to vote on non-existent proposal
+    let vote_result = client.vote_for_proposal(&user_id, &String::from_str(&env, "nonexistent_prop"), &VoteType::InFavor);
+    assert!(vote_result.is_none());
+}
+
+#[test]
+fn test_vote_for_proposal_persistence() {
+    let env = Env::default();
+    env.mock_all_auths();
+    
+    // Create admin using constructor
+    let admin_id = Address::generate(&env);
+    let admin_name = String::from_str(&env, "Admin User");
+    
+    // Register contract with admin
+    let contract_id = env.register(Contract, (admin_id.clone(), admin_name));
+    let client = ContractClient::new(&env, &contract_id);
+
+    // Create a proposal
+    let proposal_dto = ProposalDTO {
+        id: String::from_str(&env, "prop_001"),
+        title: String::from_str(&env, "Test Proposal"),
+        description: String::from_str(&env, "This is a test proposal")
+    };
+    
+    let create_result = client.create_proposal(&admin_id, &proposal_dto);
+    assert!(create_result.is_some());
+    
+    // Create a user to vote
+    let user_id = Address::generate(&env);
+    let _user_result = client.create_user(&user_id, &String::from_str(&env, "Voter User"));
+    
+    // Vote in favor
+    let vote_result = client.vote_for_proposal(&user_id, &proposal_dto.id, &VoteType::InFavor);
+    assert!(vote_result.is_some());
+    
+    // Verify the vote was persisted by checking storage directly
+    let proposals = client.get_all_proposals();
+    assert_eq!(proposals.len(), 1);
+    
+    let stored_proposal = proposals.get(0).unwrap();
+    assert_eq!(stored_proposal.votes_in_favor.len(), 1);
+    assert_eq!(stored_proposal.votes_against.len(), 0);
+    assert_eq!(stored_proposal.votes_in_favor.get(0).unwrap(), user_id);
+}
+
+#[test]
+fn test_vote_for_proposal_no_duplicate_votes() {
+    let env = Env::default();
+    env.mock_all_auths();
+    
+    // Create admin using constructor
+    let admin_id = Address::generate(&env);
+    let admin_name = String::from_str(&env, "Admin User");
+    
+    // Register contract with admin
+    let contract_id = env.register(Contract, (admin_id.clone(), admin_name));
+    let client = ContractClient::new(&env, &contract_id);
+
+    // Create a proposal
+    let proposal_dto = ProposalDTO {
+        id: String::from_str(&env, "prop_001"),
+        title: String::from_str(&env, "Test Proposal"),
+        description: String::from_str(&env, "This is a test proposal")
+    };
+    
+    let create_result = client.create_proposal(&admin_id, &proposal_dto);
+    assert!(create_result.is_some());
+    
+    // Create a user to vote
+    let user_id = Address::generate(&env);
+    let _user_result = client.create_user(&user_id, &String::from_str(&env, "Voter User"));
+    
+    // Vote in favor first time
+    let vote1_result = client.vote_for_proposal(&user_id, &proposal_dto.id, &VoteType::InFavor);
+    assert!(vote1_result.is_some());
+    
+    // Vote in favor second time (should not create duplicate)
+    let vote2_result = client.vote_for_proposal(&user_id, &proposal_dto.id, &VoteType::InFavor);
+    assert!(vote2_result.is_some());
+    
+    // Check that user appears only once in votes_in_favor (no duplicates)
+    let final_proposal = vote2_result.unwrap();
+    assert_eq!(final_proposal.votes_in_favor.len(), 1);
+    assert_eq!(final_proposal.votes_against.len(), 0);
+    assert_eq!(final_proposal.votes_in_favor.get(0).unwrap(), user_id);
+}
+
+#[test]
+fn test_vote_for_proposal_vote_switching() {
+    let env = Env::default();
+    env.mock_all_auths();
+    
+    // Create admin using constructor
+    let admin_id = Address::generate(&env);
+    let admin_name = String::from_str(&env, "Admin User");
+    
+    // Register contract with admin
+    let contract_id = env.register(Contract, (admin_id.clone(), admin_name));
+    let client = ContractClient::new(&env, &contract_id);
+
+    // Create a proposal
+    let proposal_dto = ProposalDTO {
+        id: String::from_str(&env, "prop_001"),
+        title: String::from_str(&env, "Test Proposal"),
+        description: String::from_str(&env, "This is a test proposal")
+    };
+    
+    let create_result = client.create_proposal(&admin_id, &proposal_dto);
+    assert!(create_result.is_some());
+    
+    // Create a user to vote
+    let user_id = Address::generate(&env);
+    let _user_result = client.create_user(&user_id, &String::from_str(&env, "Voter User"));
+    
+    // Vote against first
+    let vote1_result = client.vote_for_proposal(&user_id, &proposal_dto.id, &VoteType::AGAINST);
+    assert!(vote1_result.is_some());
+    
+    let proposal_after_against = vote1_result.unwrap();
+    assert_eq!(proposal_after_against.votes_in_favor.len(), 0);
+    assert_eq!(proposal_after_against.votes_against.len(), 1);
+    assert_eq!(proposal_after_against.votes_against.get(0).unwrap(), user_id);
+    
+    // Switch to vote in favor (should remove from against and add to in favor)
+    let vote2_result = client.vote_for_proposal(&user_id, &proposal_dto.id, &VoteType::InFavor);
+    assert!(vote2_result.is_some());
+    
+    let proposal_after_switch = vote2_result.unwrap();
+    assert_eq!(proposal_after_switch.votes_in_favor.len(), 1);
+    assert_eq!(proposal_after_switch.votes_against.len(), 0);
+    assert_eq!(proposal_after_switch.votes_in_favor.get(0).unwrap(), user_id);
+}
+
+#[test]
+fn test_vote_for_proposal_switch_back_and_forth() {
+    let env = Env::default();
+    env.mock_all_auths();
+    
+    // Create admin using constructor
+    let admin_id = Address::generate(&env);
+    let admin_name = String::from_str(&env, "Admin User");
+    
+    // Register contract with admin
+    let contract_id = env.register(Contract, (admin_id.clone(), admin_name));
+    let client = ContractClient::new(&env, &contract_id);
+
+    // Create a proposal
+    let proposal_dto = ProposalDTO {
+        id: String::from_str(&env, "prop_001"),
+        title: String::from_str(&env, "Test Proposal"),
+        description: String::from_str(&env, "This is a test proposal")
+    };
+    
+    let create_result = client.create_proposal(&admin_id, &proposal_dto);
+    assert!(create_result.is_some());
+    
+    // Create a user to vote
+    let user_id = Address::generate(&env);
+    let _user_result = client.create_user(&user_id, &String::from_str(&env, "Voter User"));
+    
+    // Vote in favor
+    let vote1 = client.vote_for_proposal(&user_id, &proposal_dto.id, &VoteType::InFavor);
+    assert!(vote1.is_some());
+    let proposal1 = vote1.unwrap();
+    assert_eq!(proposal1.votes_in_favor.len(), 1);
+    assert_eq!(proposal1.votes_against.len(), 0);
+    
+    // Switch to against
+    let vote2 = client.vote_for_proposal(&user_id, &proposal_dto.id, &VoteType::AGAINST);
+    assert!(vote2.is_some());
+    let proposal2 = vote2.unwrap();
+    assert_eq!(proposal2.votes_in_favor.len(), 0);
+    assert_eq!(proposal2.votes_against.len(), 1);
+    
+    // Switch back to in favor
+    let vote3 = client.vote_for_proposal(&user_id, &proposal_dto.id, &VoteType::InFavor);
+    assert!(vote3.is_some());
+    let proposal3 = vote3.unwrap();
+    assert_eq!(proposal3.votes_in_favor.len(), 1);
+    assert_eq!(proposal3.votes_against.len(), 0);
+    
+    // Switch to against again
+    let vote4 = client.vote_for_proposal(&user_id, &proposal_dto.id, &VoteType::AGAINST);
+    assert!(vote4.is_some());
+    let proposal4 = vote4.unwrap();
+    assert_eq!(proposal4.votes_in_favor.len(), 0);
+    assert_eq!(proposal4.votes_against.len(), 1);
+}
+
+#[test]
+fn test_vote_for_proposal_multiple_users_vote_switching() {
+    let env = Env::default();
+    env.mock_all_auths();
+    
+    // Create admin using constructor
+    let admin_id = Address::generate(&env);
+    let admin_name = String::from_str(&env, "Admin User");
+    
+    // Register contract with admin
+    let contract_id = env.register(Contract, (admin_id.clone(), admin_name));
+    let client = ContractClient::new(&env, &contract_id);
+
+    // Create a proposal
+    let proposal_dto = ProposalDTO {
+        id: String::from_str(&env, "prop_001"),
+        title: String::from_str(&env, "Test Proposal"),
+        description: String::from_str(&env, "This is a test proposal")
+    };
+    
+    let create_result = client.create_proposal(&admin_id, &proposal_dto);
+    assert!(create_result.is_some());
+    
+    // Create multiple users
+    let user1_id = Address::generate(&env);
+    let user2_id = Address::generate(&env);
+    let user3_id = Address::generate(&env);
+    
+    let _user1_result = client.create_user(&user1_id, &String::from_str(&env, "Voter 1"));
+    let _user2_result = client.create_user(&user2_id, &String::from_str(&env, "Voter 2"));
+    let _user3_result = client.create_user(&user3_id, &String::from_str(&env, "Voter 3"));
+    
+    // All users vote in favor initially
+    let _vote1 = client.vote_for_proposal(&user1_id, &proposal_dto.id, &VoteType::InFavor);
+    let _vote2 = client.vote_for_proposal(&user2_id, &proposal_dto.id, &VoteType::InFavor);
+    let _vote3 = client.vote_for_proposal(&user3_id, &proposal_dto.id, &VoteType::InFavor);
+    
+    // Check initial state: 3 in favor, 0 against
+    let proposals = client.get_all_proposals();
+    let proposal = proposals.get(0).unwrap();
+    assert_eq!(proposal.votes_in_favor.len(), 3);
+    assert_eq!(proposal.votes_against.len(), 0);
+    
+    // User 1 switches to against
+    let _switch1 = client.vote_for_proposal(&user1_id, &proposal_dto.id, &VoteType::AGAINST);
+    
+    // User 2 switches to against
+    let _switch2 = client.vote_for_proposal(&user2_id, &proposal_dto.id, &VoteType::AGAINST);
+    
+    // Check final state: 1 in favor (user3), 2 against (user1, user2)
+    let proposals = client.get_all_proposals();
+    let proposal = proposals.get(0).unwrap();
+    assert_eq!(proposal.votes_in_favor.len(), 1);
+    assert_eq!(proposal.votes_against.len(), 2);
+    assert_eq!(proposal.votes_in_favor.get(0).unwrap(), user3_id);
+    assert_eq!(proposal.votes_against.get(0).unwrap(), user1_id);
+    assert_eq!(proposal.votes_against.get(1).unwrap(), user2_id);
 }
